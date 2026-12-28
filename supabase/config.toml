@@ -1,0 +1,5 @@
+# Only the settings LiftSpot needs. The voice-token function is called by the
+# public site as a plain GET, so Supabase's JWT check is off for it; the
+# function does its own origin check and rate limit.
+[functions.voice-token]
+verify_jwt = false

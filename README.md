@@ -46,7 +46,7 @@ flowchart LR
     DB[("Supabase<br/>Postgres + row-level security")]
     T["CartoDB map tiles"]
     N["Nominatim<br/>place search"]
-    F["Netlify function<br/>mints a voice token"]
+    F["Supabase Edge Function<br/>mints a voice token"]
     E["ElevenLabs<br/>voice assistant"]
 
     B -- "buildings, reviews, reports" --> DB
@@ -65,7 +65,7 @@ flowchart LR
 | Map | MapLibre GL with CartoDB tiles | Open source, fast with hundreds of pins, and pins render on the map canvas so they never drift | Styling pins as map layers is more work than placing HTML elements |
 | Database | Supabase (Postgres) | A real database with row-level security, so the browser can talk to it without a backend of my own | The security rules have to be right, because nothing else stands between visitors and the data |
 | Search | Nominatim (OpenStreetMap) | Free geocoding from the same open data I verify buildings against | It allows about one request per second, so search caches results and rate-limits itself |
-| Voice | ElevenLabs + a Netlify function | Lets people ask about buildings out loud, which matters for accessibility | Needs the one piece of server code in the project, to keep the API key private |
+| Voice | ElevenLabs + a Supabase Edge Function | Lets people ask about buildings out loud, which matters for accessibility | Needs the one piece of server code in the project, to keep the API key private |
 | Data pipeline | Python scripts that write SQL migrations | Every change to the catalog is a numbered file I can read, review, and trace back to evidence | Running the pipeline is a manual step |
 | Cleanup | [liftspot-data-tool](https://github.com/selinmutlu06/liftspot-data-tool) (C++) | Validates every row, finds each building's nearest neighbor with haversine distance, and clusters nearby buildings with union-find | A second repo to keep in sync |
 
@@ -189,7 +189,7 @@ cd liftspot
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. The database allows public reads, so the map loads right away. The voice assistant needs an ElevenLabs key and `netlify dev`, and `.env.example` shows what to set.
+Then open http://localhost:8000. The database allows public reads, so the map loads right away. The voice assistant gets its token from the `voice-token` Supabase Edge Function (in `supabase/functions/`), which keeps the ElevenLabs key in Supabase's secrets, and `.env.example` shows which secrets it needs.
 
 ## License
 

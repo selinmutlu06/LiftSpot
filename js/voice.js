@@ -1,6 +1,7 @@
 /* Voice agent: a calm, patient, two-way spoken conversation powered by
    ElevenLabs Agents. The API key never reaches the browser — we fetch a
-   short-lived WebRTC token from our Netlify function, then connect with it.
+   short-lived WebRTC token from our Supabase Edge Function
+   (supabase/functions/voice-token), then connect with it.
    Pressing "Ask aloud" opens the cab overlay (see .voice-overlay in app.css). */
 
 // Zero-build: pull the official SDK straight from an ESM CDN, the same way the
@@ -11,7 +12,9 @@ const SDK_URL = 'https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.13.0/+esm';
 import { trapFocus } from './focus.js';
 import { sb, BUILDINGS, loadBuildings, topMatches, verified, storiesVerified, rated } from './data.js';
 
-const TOKEN_ENDPOINT = '/api/voice-token';
+// The token minter is a Supabase Edge Function on the same project as the
+// catalogue. The site is static on GitHub Pages, so it can't host it itself.
+const TOKEN_ENDPOINT = 'https://qrphiipxqvsrnenkphhr.supabase.co/functions/v1/voice-token';
 
 /* ── the agent's eyes on the catalogue ──
    The ElevenLabs agent calls find_buildings(...) (a client tool declared on the

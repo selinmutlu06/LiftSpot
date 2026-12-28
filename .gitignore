@@ -1,7 +1,7 @@
-# Local Netlify folder
-.netlify
+# Local Supabase CLI state
+supabase/.temp
 
-# Local secrets for `netlify dev` (ElevenLabs key, etc.) — never commit
+# Local secrets for `supabase functions serve` (ElevenLabs key, etc.) — never commit
 .env
 
 # OS / editor cruft

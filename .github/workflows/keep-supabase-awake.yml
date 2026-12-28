@@ -5,8 +5,8 @@
 # fails, the run fails, so GitHub sends a failure email.
 #
 # GitHub also turns off scheduled workflows after 60 days with no commits to
-# the repo. The last step re-enables this workflow through the API, which
-# resets that clock so the keep-alive doesn't quietly stop.
+# the repo. The last step re-enables this workflow and the daily review-queue
+# check through the API, which resets that clock so neither quietly stops.
 name: keep-supabase-awake
 on:
   schedule:
@@ -36,8 +36,9 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            await github.request('PUT /repos/{owner}/{repo}/actions/workflows/{workflow_id}/enable', {
-              owner: context.repo.owner, repo: context.repo.repo,
-              workflow_id: 'keep-supabase-awake.yml',
-            });
-            console.log('re-enabled keep-supabase-awake.yml');
+            for (const workflow_id of ['keep-supabase-awake.yml', 'review-queue.yml']) {
+              await github.request('PUT /repos/{owner}/{repo}/actions/workflows/{workflow_id}/enable', {
+                owner: context.repo.owner, repo: context.repo.repo, workflow_id,
+              });
+              console.log(`re-enabled ${workflow_id}`);
+            }

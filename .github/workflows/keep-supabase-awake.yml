@@ -1,0 +1,43 @@
+# Keeps LiftSpot's free Supabase project from pausing. Supabase pauses free
+# projects after about a week with no activity, which takes the map's data
+# offline. Every two days this does one small real read from the buildings
+# table with the public anon key (the same one the site uses). If the read
+# fails, the run fails, so GitHub sends a failure email.
+#
+# GitHub also turns off scheduled workflows after 60 days with no commits to
+# the repo. The last step re-enables this workflow through the API, which
+# resets that clock so the keep-alive doesn't quietly stop.
+name: keep-supabase-awake
+on:
+  schedule:
+    - cron: "23 14 */2 * *"   # every other day, mid-morning ET
+  workflow_dispatch: {}
+
+permissions:
+  actions: write
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read one building from Supabase
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const KEY = 'sb_publishable_SceOqu60uTDQpX_SM62gAQ_Rl5TgZig';
+            const URL = 'https://qrphiipxqvsrnenkphhr.supabase.co/rest/v1/buildings?select=id&limit=1';
+            const r = await fetch(URL, { headers: { apikey: KEY } });
+            const body = await r.text();
+            if (!r.ok) core.setFailed(`Supabase read failed: HTTP ${r.status} ${body.slice(0, 200)}`);
+            else console.log(`Supabase read ok: HTTP ${r.status}, ${JSON.parse(body).length} row`);
+
+      - name: Keep this schedule from being turned off by GitHub
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.request('PUT /repos/{owner}/{repo}/actions/workflows/{workflow_id}/enable', {
+              owner: context.repo.owner, repo: context.repo.repo,
+              workflow_id: 'keep-supabase-awake.yml',
+            });
+            console.log('re-enabled keep-supabase-awake.yml');

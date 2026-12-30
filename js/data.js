@@ -144,6 +144,52 @@ function towns() {
   return townIndex;
 }
 
+/* Edit distance: how many single-letter changes turn a into b, where a change
+   is adding a letter, removing one, replacing one, or swapping two neighbors
+   ("mineloa" -> "mineola" is one swap). Dynamic programming over a grid where
+   d[i][j] is the distance between the first i letters of a and first j of b. */
+function editDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return d[a.length][b.length];
+}
+
+/* Longer names can absorb more typos; short ones must match exactly, so
+   "rye" never turns into "bay", and "island" never turns into "Islandia". */
+const TYPE_WORDS = new Set(Object.values(TYPE_KEYWORDS).flat().map(k => k.trim()));
+const typoAllowance = len => (len >= 10 ? 2 : len >= 5 ? 1 : 0);
+
+/* Find the place name a query most likely meant, comparing every run of words
+   in the query with every town and region name of the same word count.
+   Returns { name, text } or null. */
+function fuzzyPlace(ql, townNames) {
+  const words = ql.trim().split(' ').filter(Boolean);
+  let best = null;
+  for (const name of [...townNames, ...Object.keys(REGIONS)]) {
+    const n = name.split(' ').length;
+    const allow = typoAllowance(name.length);
+    if (!allow) continue;
+    for (let i = 0; i + n <= words.length; i++) {
+      const text = words.slice(i, i + n).join(' ');
+      if (n === 1 && (STOP.has(text) || TYPE_WORDS.has(text) || TYPE_WORDS.has(text.replace(/s$/, '')))) continue;
+      const d = editDistance(text, name);
+      if (d <= allow && (!best || d < best.d || (d === best.d && name.length > best.name.length))) {
+        best = { name, text, d };
+      }
+    }
+  }
+  return best;
+}
+
 /* Turn a natural-language query into hard constraints + leftover keywords,
    so "tall residential in Long Island City" means Residential AND in LIC,
    tallest first, instead of anything mentioning "long" or "city". */
@@ -159,6 +205,14 @@ export function parseQuery(q) {
   }
   if (!out.town) {
     for (const r of Object.keys(REGIONS)) if (ql.includes(` ${r} `)) { out.region = r; ql = ql.replace(` ${r} `, ' '); break; }
+  }
+  // No exact place name: forgive a typo or two ("brooklym", "mineloa").
+  if (!out.town && !out.region) {
+    const hit = fuzzyPlace(ql, names);
+    if (hit) {
+      if (hit.name in REGIONS) out.region = hit.name; else out.town = towns().get(hit.name);
+      ql = ql.replace(` ${hit.text} `, ' ');
+    }
   }
   for (const [type, kws] of Object.entries(TYPE_KEYWORDS)) {
     if (kws.some(kw => ql.includes(` ${kw.trim()} `) || ql.includes(` ${kw.trim()}s `))) out.types.add(type);
